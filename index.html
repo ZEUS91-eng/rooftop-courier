@@ -1,0 +1,1946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rooftop Courier</title>
+    <style>
+        /* Reset and Base Styles - Zero external dependencies */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #140b24;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            touch-action: none; /* Prevent browser pull-to-refresh and scrolling */
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI Overlays */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+        }
+
+        /* Top HUD */
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            gap: 6px;
+        }
+
+        .stat-group {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .pill {
+            background: rgba(20, 11, 36, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 183, 77, 0.35);
+            border-radius: 999px;
+            padding: 6px 10px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            white-space: nowrap;
+        }
+
+        .pill-label {
+            font-size: clamp(0.62rem, 2.2vw, 0.72rem);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #ffb74d;
+            font-weight: 700;
+        }
+
+        .pill-value {
+            font-size: clamp(0.85rem, 3.2vw, 1.1rem);
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .battery-icon {
+            width: 11px;
+            height: 16px;
+            border: 2px solid #00f5d4;
+            border-radius: 2px;
+            position: relative;
+            display: inline-block;
+            flex-shrink: 0;
+            box-shadow: 0 0 6px rgba(0, 245, 212, 0.6);
+        }
+
+        .battery-icon::before {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: 2px;
+            width: 3px;
+            height: 2px;
+            background: #00f5d4;
+        }
+
+        .battery-icon::after {
+            content: '';
+            position: absolute;
+            bottom: 1.5px;
+            left: 1.5px;
+            right: 1.5px;
+            top: 3px;
+            background: #00f5d4;
+            border-radius: 1px;
+        }
+
+        .sound-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(20, 11, 36, 0.72);
+            border: 1px solid rgba(255, 183, 77, 0.35);
+            color: #ffb74d;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.15s ease, background 0.15s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .sound-btn:hover {
+            background: rgba(45, 24, 78, 0.85);
+            transform: scale(1.05);
+        }
+
+        .sound-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Center Screens (Start & Game Over) */
+        .center-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 24px;
+            background: radial-gradient(circle at center, rgba(20, 11, 36, 0.45) 0%, rgba(12, 6, 24, 0.78) 100%);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: opacity 0.25s ease;
+        }
+
+        .hidden {
+            opacity: 0;
+            pointer-events: none !important;
+        }
+
+        .title-badge {
+            background: linear-gradient(90deg, #ff5e62, #ff9966);
+            color: #140b24;
+            font-weight: 900;
+            font-size: 0.75rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            padding: 5px 14px;
+            border-radius: 999px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 15px rgba(255, 94, 98, 0.4);
+        }
+
+        h1 {
+            font-size: clamp(2.4rem, 7vw, 4.5rem);
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            line-height: 1.05;
+            color: #ffffff;
+            text-shadow: 0 4px 24px rgba(255, 110, 64, 0.65);
+            margin-bottom: 12px;
+        }
+
+        .subtitle {
+            font-size: clamp(1rem, 2.5vw, 1.25rem);
+            color: #ffd599;
+            max-width: 460px;
+            line-height: 1.5;
+            margin-bottom: 28px;
+            font-weight: 500;
+        }
+
+        .tap-prompt {
+            background: linear-gradient(135deg, #ff9966 0%, #ff5e62 100%);
+            color: #fff;
+            font-size: 1.2rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 16px 36px;
+            border-radius: 999px;
+            box-shadow: 0 8px 25px rgba(255, 94, 98, 0.5), inset 0 2px 0 rgba(255,255,255,0.35);
+            animation: pulseBtn 1.6s infinite ease-in-out;
+            margin-bottom: 28px;
+        }
+
+        @keyframes pulseBtn {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .controls-hint {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            max-width: 540px;
+        }
+
+        .hint-chip {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            padding: 8px 14px;
+            color: #f3e5f5;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .hint-key {
+            background: rgba(255, 183, 77, 0.25);
+            color: #ffcc80;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-weight: 800;
+            font-size: 0.8rem;
+        }
+
+        /* Game Over Card */
+        .gameover-card {
+            background: rgba(24, 13, 44, 0.88);
+            border: 1px solid rgba(255, 153, 102, 0.4);
+            border-radius: 24px;
+            padding: 28px 32px;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            margin-bottom: 24px;
+        }
+
+        .gameover-reason {
+            color: #ff8a80;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 6px;
+        }
+
+        .gameover-title {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: #fff;
+            margin-bottom: 20px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            padding: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .stat-box.highlight {
+            border-color: rgba(255, 183, 77, 0.5);
+            background: rgba(255, 183, 77, 0.12);
+        }
+
+        .stat-box-label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #ce93d8;
+            margin-bottom: 4px;
+            font-weight: 700;
+        }
+
+        .stat-box-val {
+            font-size: 1.4rem;
+            font-weight: 900;
+            color: #fff;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .new-best-tag {
+            display: inline-block;
+            background: #00f5d4;
+            color: #140b24;
+            font-size: 0.65rem;
+            font-weight: 900;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 4px;
+            vertical-align: middle;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Persistent HUD -->
+    <div class="ui-layer">
+        <div class="hud-top">
+            <div class="stat-group">
+                <div class="pill">
+                    <span class="pill-label">Dist</span>
+                    <span class="pill-value" id="hud-score">0m</span>
+                </div>
+                <div class="pill">
+                    <span class="battery-icon"></span>
+                    <span class="pill-value" id="hud-batteries">0</span>
+                </div>
+                <div class="pill">
+                    <span class="pill-label">Best</span>
+                    <span class="pill-value" id="hud-best">0m</span>
+                </div>
+            </div>
+
+            <button class="sound-btn" id="sound-toggle" aria-label="Toggle Sound" title="Toggle Sound">
+                <!-- Inline SVG Speaker Icon -->
+                <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="icon-sound-off" class="hidden" style="display:none;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div class="center-screen" id="start-screen">
+        <div class="title-badge">Sunset Express</div>
+        <h1>ROOFTOP<br>COURIER</h1>
+        <p class="subtitle">Sprint across golden-hour skylines, leap rooftop gaps, and deliver packages on time.</p>
+        <div class="tap-prompt">Tap or Press Space to Run</div>
+        <div class="controls-hint">
+            <div class="hint-chip"><span class="hint-key">← → / Swipe</span> Change Lane</div>
+            <div class="hint-chip"><span class="hint-key">↑ / Swipe Up</span> Jump Chimneys & Gaps</div>
+            <div class="hint-chip"><span class="hint-key">↓ / Swipe Down</span> Slide Under Signs</div>
+        </div>
+    </div>
+
+    <!-- Game Over Screen (One-tap instant restart) -->
+    <div class="center-screen hidden" id="gameover-screen">
+        <div class="gameover-card">
+            <div class="gameover-reason" id="gameover-reason">Fell Between Rooftops</div>
+            <div class="gameover-title">DELIVERY HALTED</div>
+            <div class="stats-grid">
+                <div class="stat-box" id="box-score">
+                    <div class="stat-box-label">Distance <span class="new-best-tag hidden" id="new-best-badge">NEW!</span></div>
+                    <div class="stat-box-val" id="end-score">0m</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-box-label">Best Run</div>
+                    <div class="stat-box-val" id="end-best">0m</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-box-label">Run Batteries</div>
+                    <div class="stat-box-val" id="end-run-bat" style="color:#00f5d4;">+0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-box-label">Total Stored</div>
+                    <div class="stat-box-val" id="end-total-bat" style="color:#00f5d4;">0</div>
+                </div>
+            </div>
+        </div>
+        <div class="tap-prompt">Tap Anywhere to Restart</div>
+    </div>
+</div>
+
+<script>
+/**
+ * ROOFTOP COURIER - Complete Procedural Endless Runner
+ * Zero external assets, zero network calls, 100% Canvas 2D + Web Audio API.
+ */
+(function() {
+    'use strict';
+
+    // ==========================================
+    // 1. PERSISTENCE (Local Storage with Fallback)
+    // ==========================================
+    const STORAGE_KEY = 'rooftop_courier_save_v1';
+    let saveData = {
+        bestScore: 0,
+        totalBatteries: 0,
+        muted: false
+    };
+
+    function loadSaveData() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                saveData.bestScore = Number(parsed.bestScore) || 0;
+                saveData.totalBatteries = Number(parsed.totalBatteries) || 0;
+                saveData.muted = Boolean(parsed.muted);
+            }
+        } catch (e) {
+            // Fallback silently if storage is restricted
+        }
+    }
+
+    function persistSaveData() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+        } catch (e) {
+            // Fallback silently
+        }
+    }
+
+    loadSaveData();
+
+    // ==========================================
+    // 2. PROCEDURAL SOUND ENGINE (Web Audio API)
+    // ==========================================
+    const SoundFX = (() => {
+        let ctx = null;
+
+        function init() {
+            if (!ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx) {
+                    ctx = new AudioCtx();
+                }
+            }
+            if (ctx && ctx.state === 'suspended') {
+                ctx.resume();
+            }
+        }
+
+        function playTone(freqStart, freqEnd, duration, type = 'sine', vol = 0.15) {
+            if (saveData.muted) return;
+            init();
+            if (!ctx) return;
+
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            if (freqEnd !== freqStart) {
+                osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            }
+
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+
+            osc.start(now);
+            osc.stop(now + duration);
+        }
+
+        return {
+            init,
+            laneSwitch() {
+                playTone(260, 420, 0.09, 'triangle', 0.12);
+            },
+            jump() {
+                playTone(220, 580, 0.18, 'sine', 0.16);
+            },
+            slide() {
+                playTone(320, 110, 0.16, 'sawtooth', 0.09);
+            },
+            collectBattery() {
+                playTone(587.33, 880, 0.1, 'sine', 0.15);
+                setTimeout(() => playTone(880, 1174.66, 0.14, 'triangle', 0.14), 55);
+            },
+            crash() {
+                playTone(150, 42, 0.35, 'sawtooth', 0.22);
+                playTone(110, 35, 0.4, 'square', 0.15);
+            },
+            start() {
+                playTone(330, 660, 0.2, 'triangle', 0.14);
+            }
+        };
+    })();
+
+    // ==========================================
+    // 3. DOM REFERENCES & HUD UPDATES
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const uiStart = document.getElementById('start-screen');
+    const uiGameOver = document.getElementById('gameover-screen');
+    const hudScore = document.getElementById('hud-score');
+    const hudBatteries = document.getElementById('hud-batteries');
+    const hudBest = document.getElementById('hud-best');
+
+    const endReason = document.getElementById('gameover-reason');
+    const endScore = document.getElementById('end-score');
+    const endBest = document.getElementById('end-best');
+    const endRunBat = document.getElementById('end-run-bat');
+    const endTotalBat = document.getElementById('end-total-bat');
+    const newBestBadge = document.getElementById('new-best-badge');
+    const boxScore = document.getElementById('box-score');
+
+    const soundToggleBtn = document.getElementById('sound-toggle');
+    const iconSoundOn = document.getElementById('icon-sound-on');
+    const iconSoundOff = document.getElementById('icon-sound-off');
+
+    function updateSoundIcon() {
+        if (saveData.muted) {
+            iconSoundOn.style.display = 'none';
+            iconSoundOff.style.display = 'block';
+        } else {
+            iconSoundOn.style.display = 'block';
+            iconSoundOff.style.display = 'none';
+        }
+    }
+    updateSoundIcon();
+
+    soundToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        saveData.muted = !saveData.muted;
+        persistSaveData();
+        updateSoundIcon();
+        if (!saveData.muted) SoundFX.laneSwitch();
+    });
+
+    function updateHUD(score, runBatteries) {
+        hudScore.textContent = Math.floor(score) + 'm';
+        hudBatteries.textContent = saveData.totalBatteries + runBatteries;
+        hudBest.textContent = Math.max(saveData.bestScore, Math.floor(score)) + 'm';
+    }
+
+    updateHUD(0, 0);
+
+    // ==========================================
+    // 4. PERSPECTIVE & WORLD CONSTANTS
+    // ==========================================
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    // Responsive 3D-to-2D Perspective Camera Parameters
+    // Dynamically adjusts FOV and player screen placement so all 3 lanes + side obstacles fit cleanly
+    let dynamicFOV = 360;
+    let cameraHeight = 185;
+    const PLAYER_Z = 210;
+    const HORIZON_RATIO = 0.36; // Horizon sits at 36% of screen height
+    const LANE_WIDTH = 86;      // Slightly tighter lane spacing so side-lane obstacles never clip screen edges
+    const ROOF_HALF_WIDTH = 165;
+
+    function resizeCanvas() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Ensure full rooftop + outer edges of side-lane obstacles stay inside ~84% of screen width at PLAYER_Z
+        const maxDesiredRoofScreenWidth = width * 0.84;
+        const requiredScaleAtPlayer = maxDesiredRoofScreenWidth / (ROOF_HALF_WIDTH * 2);
+        dynamicFOV = Math.min(460, Math.max(200, requiredScaleAtPlayer * PLAYER_Z));
+
+        // Position the robot near the lower portion of the screen (~83% down) on both portrait & landscape
+        const scaleAtPlayer = dynamicFOV / PLAYER_Z;
+        const targetPlayerScreenY = height * 0.83;
+        const horizonY = height * HORIZON_RATIO;
+        cameraHeight = (targetPlayerScreenY - horizonY) / scaleAtPlayer;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Project 3D world coordinates (x, y, z) to 2D screen space
+    // y = 0 is rooftop deck; y > 0 is above rooftop; y < 0 is falling down
+    function project(wx, wy, wz) {
+        const safeZ = Math.max(20, wz);
+        // Gentle perspective curve so distant obstacles remain clearly visible much earlier
+        const effectiveZ = PLAYER_Z + (safeZ - PLAYER_Z) * 0.72;
+        const scale = dynamicFOV / Math.max(40, effectiveZ);
+        const horizonY = height * HORIZON_RATIO;
+        const sx = (width * 0.5) + wx * scale;
+        const sy = horizonY + (cameraHeight - wy) * scale;
+        return { x: sx, y: sy, scale };
+    }
+
+    // ==========================================
+    // 5. GAME STATE & ENTITIES
+    // ==========================================
+    const STATE = {
+        START: 0,
+        PLAYING: 1,
+        GAMEOVER: 2
+    };
+
+    let currentState = STATE.START;
+    let lastTime = 0;
+    let gameTime = 0;
+
+    // Run metrics
+    let distance = 0;
+    let runBatteries = 0;
+    let baseSpeed = 540;
+    let currentSpeed = 540;
+    const MAX_SPEED = 1220;
+
+    // Screen shake effect
+    let shakeTime = 0;
+    let shakeIntensity = 0;
+
+    // Player Robot State
+    const player = {
+        lane: 0,              // -1 (left), 0 (center), 1 (right)
+        visualX: 0,           // Smooth interpolated X
+        y: 0,                 // Vertical height above rooftop
+        vy: 0,                // Vertical velocity
+        isJumping: false,
+        isSliding: false,
+        slideTimer: 0,
+        runCycle: 0,
+        tilt: 0,
+        fallingInGap: false
+    };
+
+    // Crisp, snappy jump and slide physics with generous airtime to clear every rooftop gap
+    const GRAVITY = -3100;
+    const JUMP_VELOCITY = 920; // Airtime = 2 * 920 / 3100 ≈ 0.594s
+    const SLIDE_DURATION = 0.48;
+
+    // World Segments (Buildings & Gaps), Obstacles, Batteries, Particles, Background Skyline
+    let segments = [];
+    let obstacles = [];
+    let batteries = [];
+    let particles = [];
+    let bgBuildingsFar = [];
+    let bgBuildingsMid = [];
+    let sideBuildings = [];
+    let clouds = [];
+
+    // Clean, cohesive architectural color palettes
+    const BUILDING_PALETTES = [
+        { deck: '#322942', deckFar: '#221b2e', wall: '#171221', parapet: '#d98a5f', trim: '#ffbe76' },
+        { deck: '#38293e', deckFar: '#261b2b', wall: '#19111d', parapet: '#c97b63', trim: '#ffbe76' },
+        { deck: '#2c2d45', deckFar: '#1d1e30', wall: '#131421', parapet: '#8fa3bf', trim: '#ffd166' }
+    ];
+
+    function initBackground() {
+        bgBuildingsFar = [];
+        bgBuildingsMid = [];
+        sideBuildings = [];
+        clouds = [];
+
+        // Distant skyline silhouettes
+        let x = -width;
+        while (x < width * 2) {
+            const w = 55 + Math.random() * 70;
+            const h = 50 + Math.random() * 120;
+            bgBuildingsFar.push({
+                x,
+                w,
+                h,
+                hasSpire: Math.random() > 0.75
+            });
+            x += w - 2;
+        }
+
+        // Midground skyline silhouettes
+        x = -width;
+        while (x < width * 2) {
+            const w = 75 + Math.random() * 85;
+            const h = 35 + Math.random() * 90;
+            bgBuildingsMid.push({
+                x,
+                w,
+                h
+            });
+            x += w + 10;
+        }
+
+        // Flanking 3D city blocks on the left and right sides of the main rooftop corridor
+        for (let z = 100; z < 4200; z += 380) {
+            sideBuildings.push({
+                z,
+                side: -1,
+                offsetX: ROOF_HALF_WIDTH + 95 + Math.random() * 40,
+                width: 150,
+                depth: 300,
+                height: -30 + Math.random() * 120
+            });
+            sideBuildings.push({
+                z: z + 160,
+                side: 1,
+                offsetX: ROOF_HALF_WIDTH + 95 + Math.random() * 40,
+                width: 150,
+                depth: 300,
+                height: -30 + Math.random() * 120
+            });
+        }
+
+        // Sunset clouds
+        for (let i = 0; i < 6; i++) {
+            clouds.push({
+                x: Math.random() * width,
+                y: height * (0.07 + Math.random() * 0.20),
+                w: 100 + Math.random() * 140,
+                h: 16 + Math.random() * 16,
+                speed: 4 + Math.random() * 7
+            });
+        }
+    }
+
+    initBackground();
+
+    function spawnParticles(wx, wy, wz, color, count = 10, speedScale = 1) {
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const spd = (70 + Math.random() * 180) * speedScale;
+            particles.push({
+                x: wx,
+                y: wy,
+                z: wz,
+                vx: Math.cos(angle) * spd,
+                vy: (100 + Math.random() * 210) * speedScale,
+                vz: (Math.random() - 0.5) * 140 * speedScale,
+                size: 2.5 + Math.random() * 3.5,
+                color,
+                life: 1.0,
+                decay: 1.8 + Math.random() * 1.2
+            });
+        }
+    }
+
+    // Generate next rooftop building + clear gap + obstacles + batteries
+    function generateNextSegment() {
+        const lastSeg = segments[segments.length - 1];
+        const startZ = lastSeg ? lastSeg.endZ + lastSeg.gapAfter : 80;
+
+        const speedFactor = currentSpeed / baseSpeed;
+        const length = (960 + Math.random() * 750) * Math.min(1.4, speedFactor);
+        const endZ = startZ + length;
+
+        // Jump airtime is ~0.59s. Keep max gap travel time <= 0.34s so a single jump ALWAYS clears with plenty of margin!
+        const canHaveGap = distance > 35;
+        const maxSafeGap = currentSpeed * 0.34;
+        const gapAfter = canHaveGap
+            ? Math.min(maxSafeGap, (135 + Math.random() * 45) * Math.min(1.2, speedFactor))
+            : 0;
+
+        const palette = BUILDING_PALETTES[Math.floor(Math.random() * BUILDING_PALETTES.length)];
+
+        segments.push({
+            startZ,
+            endZ,
+            gapAfter,
+            palette
+        });
+
+        // Populate Obstacles & Batteries safely away from building edges
+        const safeStart = startZ + 220;
+        const safeEnd = endZ - 220;
+        const stepZ = 330 + Math.random() * 120;
+
+        for (let z = safeStart; z < safeEnd; z += stepZ) {
+            const pattern = Math.random();
+
+            if (pattern < 0.38) {
+                // Brick Chimney (Jump over)
+                const lane1 = [-1, 0, 1][Math.floor(Math.random() * 3)];
+                obstacles.push({
+                    type: 'chimney',
+                    lane: lane1,
+                    z,
+                    depth: 48,
+                    height: 52
+                });
+
+                // Battery arc above chimney
+                batteries.push({
+                    lane: lane1,
+                    z,
+                    y: 78,
+                    collected: false,
+                    bobPhase: Math.random() * Math.PI * 2
+                });
+
+                if (Math.random() > 0.55 && distance > 160) {
+                    const otherLanes = [-1, 0, 1].filter(l => l !== lane1);
+                    const lane2 = otherLanes[Math.floor(Math.random() * otherLanes.length)];
+                    obstacles.push({
+                        type: 'chimney',
+                        lane: lane2,
+                        z,
+                        depth: 48,
+                        height: 52
+                    });
+                }
+            } else if (pattern < 0.74) {
+                // Overhead Street/Rooftop Sign (Slide under)
+                const lane = [-1, 0, 1][Math.floor(Math.random() * 3)];
+                obstacles.push({
+                    type: 'sign',
+                    lane,
+                    z,
+                    depth: 42,
+                    bottomY: 40, // Crisp clearance height for sliding robot
+                    topY: 112
+                });
+
+                // Low battery under the sign
+                batteries.push({
+                    lane,
+                    z,
+                    y: 18,
+                    collected: false,
+                    bobPhase: Math.random() * Math.PI * 2
+                });
+            } else {
+                // Line of glowing batteries in a free lane
+                const lane = [-1, 0, 1][Math.floor(Math.random() * 3)];
+                for (let b = 0; b < 3; b++) {
+                    batteries.push({
+                        lane,
+                        z: z + b * 70,
+                        y: 28,
+                        collected: false,
+                        bobPhase: b * 0.6
+                    });
+                }
+            }
+        }
+
+        // Rewarding battery over the rooftop gap
+        if (gapAfter > 0 && Math.random() > 0.35) {
+            const arcLane = [-1, 0, 1][Math.floor(Math.random() * 3)];
+            const gapMidZ = endZ + gapAfter * 0.5;
+            batteries.push({
+                lane: arcLane,
+                z: gapMidZ,
+                y: 76,
+                collected: false,
+                bobPhase: 0
+            });
+        }
+    }
+
+    function resetGame() {
+        distance = 0;
+        runBatteries = 0;
+        currentSpeed = baseSpeed;
+        shakeTime = 0;
+
+        player.lane = 0;
+        player.visualX = 0;
+        player.y = 0;
+        player.vy = 0;
+        player.isJumping = false;
+        player.isSliding = false;
+        player.slideTimer = 0;
+        player.runCycle = 0;
+        player.tilt = 0;
+        player.fallingInGap = false;
+
+        segments = [];
+        obstacles = [];
+        batteries = [];
+        particles = [];
+
+        // Initial runway building
+        segments.push({
+            startZ: 0,
+            endZ: 1450,
+            gapAfter: 150,
+            palette: BUILDING_PALETTES[0]
+        });
+
+        while (segments[segments.length - 1].endZ < 4500) {
+            generateNextSegment();
+        }
+
+        updateHUD(0, 0);
+    }
+
+    function startGame() {
+        SoundFX.init();
+        SoundFX.start();
+        resetGame();
+        currentState = STATE.PLAYING;
+        uiStart.classList.add('hidden');
+        uiGameOver.classList.add('hidden');
+    }
+
+    function triggerGameOver(reasonText) {
+        if (currentState === STATE.GAMEOVER) return;
+        currentState = STATE.GAMEOVER;
+        SoundFX.crash();
+
+        shakeTime = 0.35;
+        shakeIntensity = 14;
+
+        const finalScore = Math.floor(distance);
+        let isNewBest = false;
+        if (finalScore > saveData.bestScore) {
+            saveData.bestScore = finalScore;
+            isNewBest = true;
+        }
+        saveData.totalBatteries += runBatteries;
+        persistSaveData();
+
+        updateHUD(finalScore, 0);
+
+        // Populate Game Over UI
+        endReason.textContent = reasonText;
+        endScore.textContent = finalScore + 'm';
+        endBest.textContent = saveData.bestScore + 'm';
+        endRunBat.textContent = '+' + runBatteries;
+        endTotalBat.textContent = saveData.totalBatteries;
+
+        if (isNewBest && finalScore > 0) {
+            newBestBadge.classList.remove('hidden');
+            boxScore.classList.add('highlight');
+        } else {
+            newBestBadge.classList.add('hidden');
+            boxScore.classList.remove('highlight');
+        }
+
+        uiGameOver.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 6. PLAYER CONTROLS (Keyboard + Touch Swipes)
+    // ==========================================
+    function moveLeft() {
+        if (currentState !== STATE.PLAYING || player.fallingInGap) return;
+        if (player.lane > -1) {
+            player.lane--;
+            player.tilt = -0.25;
+            SoundFX.laneSwitch();
+        }
+    }
+
+    function moveRight() {
+        if (currentState !== STATE.PLAYING || player.fallingInGap) return;
+        if (player.lane < 1) {
+            player.lane++;
+            player.tilt = 0.25;
+            SoundFX.laneSwitch();
+        }
+    }
+
+    function jump() {
+        if (currentState !== STATE.PLAYING || player.fallingInGap) return;
+        if (!player.isJumping && player.y <= 2) {
+            player.isJumping = true;
+            player.isSliding = false;
+            player.slideTimer = 0;
+            player.vy = JUMP_VELOCITY;
+            SoundFX.jump();
+            spawnParticles(player.visualX, 4, PLAYER_Z, '#ffb74d', 8, 0.7);
+        }
+    }
+
+    function slide() {
+        if (currentState !== STATE.PLAYING || player.fallingInGap) return;
+        if (player.isJumping) {
+            // Immediate snappy slam to ground
+            player.vy = -2400;
+        }
+        player.isSliding = true;
+        player.slideTimer = SLIDE_DURATION;
+        SoundFX.slide();
+    }
+
+    // Keyboard Listeners
+    window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+            e.preventDefault();
+        }
+
+        if (currentState === STATE.START) {
+            if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
+                startGame();
+            }
+            return;
+        }
+
+        if (currentState === STATE.GAMEOVER) {
+            if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowUp') {
+                startGame();
+            }
+            return;
+        }
+
+        switch (e.code) {
+            case 'ArrowLeft':
+            case 'KeyA':
+                moveLeft();
+                break;
+            case 'ArrowRight':
+            case 'KeyD':
+                moveRight();
+                break;
+            case 'ArrowUp':
+            case 'KeyW':
+            case 'Space':
+                jump();
+                break;
+            case 'ArrowDown':
+            case 'KeyS':
+                slide();
+                break;
+        }
+    });
+
+    // Touch Swipe & Tap Listeners
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let swipeHandled = false;
+    const SWIPE_THRESHOLD = 28;
+
+    window.addEventListener('touchstart', (e) => {
+        if (e.target.closest('#sound-toggle')) return;
+        if (e.touches.length > 0) {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            swipeHandled = false;
+        }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+        if (currentState !== STATE.PLAYING || swipeHandled || e.touches.length === 0) return;
+
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+
+        if (Math.abs(dx) > SWIPE_THRESHOLD || Math.abs(dy) > SWIPE_THRESHOLD) {
+            swipeHandled = true;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx > 0) moveRight();
+                else moveLeft();
+            } else {
+                if (dy < 0) jump();
+                else slide();
+            }
+        }
+    }, { passive: true });
+
+    // Instant One-Tap Start / Restart on overlay click/tap
+    uiStart.addEventListener('click', () => {
+        if (currentState === STATE.START) startGame();
+    });
+
+    uiGameOver.addEventListener('click', () => {
+        if (currentState === STATE.GAMEOVER) startGame();
+    });
+
+    // ==========================================
+    // 7. SIMULATION UPDATE LOOP
+    // ==========================================
+    function update(dt) {
+        gameTime += dt;
+
+        // Ambient cloud drift even on start screen
+        for (const c of clouds) {
+            c.x += c.speed * dt;
+            if (c.x - c.w > width) c.x = -c.w;
+        }
+
+        if (shakeTime > 0) {
+            shakeTime = Math.max(0, shakeTime - dt);
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += p.vz * dt;
+            p.vy -= 650 * dt;
+            p.life -= p.decay * dt;
+            if (p.life <= 0) {
+                particles.splice(i, 1);
+            }
+        }
+
+        if (currentState !== STATE.PLAYING) {
+            // Gentle idle bob on start screen
+            if (currentState === STATE.START) {
+                player.runCycle += dt * 7;
+            }
+            return;
+        }
+
+        // Gradually increase speed
+        currentSpeed = Math.min(MAX_SPEED, currentSpeed + 13 * dt);
+        const dz = currentSpeed * dt;
+        distance += dz * 0.045; // Convert world units to meters
+
+        // Quick, crisp lane interpolation
+        const targetX = player.lane * LANE_WIDTH;
+        player.visualX += (targetX - player.visualX) * Math.min(1, 24 * dt);
+        player.tilt *= Math.pow(0.015, dt);
+
+        // Slide timer
+        if (player.isSliding) {
+            player.slideTimer -= dt;
+            if (player.slideTimer <= 0) {
+                player.isSliding = false;
+            }
+        }
+
+        // Check if player is currently over a rooftop or a gap (generous ledge forgiveness of 24 units)
+        let overBuilding = false;
+        for (const seg of segments) {
+            if (PLAYER_Z >= seg.startZ - 24 && PLAYER_Z <= seg.endZ + 24) {
+                overBuilding = true;
+                break;
+            }
+        }
+
+        // Vertical physics
+        if (player.isJumping || !overBuilding || player.fallingInGap) {
+            player.y += player.vy * dt;
+            player.vy += GRAVITY * dt;
+
+            if (overBuilding && !player.fallingInGap && player.y <= 0 && player.vy < 0) {
+                // Landed safely on rooftop
+                player.y = 0;
+                player.vy = 0;
+                player.isJumping = false;
+                spawnParticles(player.visualX, 2, PLAYER_Z, '#ffcc80', 6, 0.5);
+            } else if (!overBuilding && player.y < -14) {
+                // Fell into the gap between buildings!
+                player.fallingInGap = true;
+            }
+        } else {
+            player.y = 0;
+            player.vy = 0;
+        }
+
+        // Check fatal fall
+        if (player.y < -130) {
+            spawnParticles(player.visualX, player.y, PLAYER_Z, '#ff5e62', 20, 1.2);
+            triggerGameOver('Fell Between Rooftops');
+            return;
+        }
+
+        // Advance running leg animation
+        if (!player.isJumping && !player.isSliding) {
+            player.runCycle += (currentSpeed / baseSpeed) * 15 * dt;
+            // Subtle footstep sparks
+            if (Math.random() < 0.25) {
+                spawnParticles(player.visualX + (Math.random() - 0.5) * 16, 2, PLAYER_Z - 5, '#ff9e6d', 1, 0.3);
+            }
+        }
+
+        // Move world segments toward camera
+        for (let i = segments.length - 1; i >= 0; i--) {
+            segments[i].startZ -= dz;
+            segments[i].endZ -= dz;
+            if (segments[i].endZ + segments[i].gapAfter < -100) {
+                segments.splice(i, 1);
+            }
+        }
+
+        // Scroll flanking side buildings smoothly
+        for (const sb of sideBuildings) {
+            sb.z -= dz * 0.92;
+            if (sb.z + sb.depth < 0) {
+                sb.z += 4200;
+            }
+        }
+
+        // Ensure plenty of runway ahead
+        while (segments[segments.length - 1].endZ < 4500) {
+            generateNextSegment();
+        }
+
+        // Compact Player bounding box in world coordinates
+        const playerWidth = 26;
+        const playerHeight = player.isSliding ? 24 : 52;
+        const playerBottom = player.y;
+        const playerTop = player.y + playerHeight;
+
+        // Move & check Obstacles
+        for (let i = obstacles.length - 1; i >= 0; i--) {
+            const obs = obstacles[i];
+            obs.z -= dz;
+
+            if (obs.z < -80) {
+                obstacles.splice(i, 1);
+                continue;
+            }
+
+            // Z-depth collision window around PLAYER_Z
+            const halfDepth = obs.depth * 0.5;
+            if (Math.abs(obs.z - PLAYER_Z) < halfDepth + 12) {
+                const obsX = obs.lane * LANE_WIDTH;
+                if (Math.abs(player.visualX - obsX) < (playerWidth + 38) * 0.5) {
+                    if (obs.type === 'chimney') {
+                        // Must jump above chimney height
+                        if (playerBottom < obs.height - 6) {
+                            spawnParticles(player.visualX, player.y + 24, PLAYER_Z, '#ff5e62', 20, 1.2);
+                            triggerGameOver('Hit a Brick Chimney');
+                            return;
+                        }
+                    } else if (obs.type === 'sign') {
+                        // Must slide underneath sign's bottom edge
+                        if (playerTop > obs.bottomY + 3 && playerBottom < obs.topY) {
+                            spawnParticles(player.visualX, player.y + 36, PLAYER_Z, '#ffb74d', 20, 1.2);
+                            triggerGameOver('Hit an Overhead Sign');
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Move & check Batteries
+        for (let i = batteries.length - 1; i >= 0; i--) {
+            const bat = batteries[i];
+            bat.z -= dz;
+            bat.bobPhase += dt * 5;
+
+            if (bat.z < -80) {
+                batteries.splice(i, 1);
+                continue;
+            }
+
+            if (!bat.collected && Math.abs(bat.z - PLAYER_Z) < 36) {
+                const batX = bat.lane * LANE_WIDTH;
+                const batY = bat.y + Math.sin(bat.bobPhase) * 6;
+                if (Math.abs(player.visualX - batX) < 48 &&
+                    batY >= playerBottom - 12 &&
+                    batY <= playerTop + 18) {
+                    bat.collected = true;
+                    runBatteries++;
+                    SoundFX.collectBattery();
+                    spawnParticles(batX, batY, bat.z, '#00f5d4', 14, 0.9);
+                    batteries.splice(i, 1);
+                }
+            }
+        }
+
+        updateHUD(distance, runBatteries);
+    }
+
+    // ==========================================
+    // 8. RENDERING PIPELINE (Painter's Algorithm)
+    // ==========================================
+    function drawSunsetSky() {
+        const horizonY = height * HORIZON_RATIO;
+
+        // Rich Sunset Sky Gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 40);
+        skyGrad.addColorStop(0.0, '#140b24');
+        skyGrad.addColorStop(0.32, '#2d1447');
+        skyGrad.addColorStop(0.62, '#6b2152');
+        skyGrad.addColorStop(0.84, '#d94e4e');
+        skyGrad.addColorStop(1.0, '#ffb74d');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, width, horizonY + 40);
+
+        // Glowing Sunset Sun
+        const sunX = width * 0.5;
+        const sunY = horizonY - Math.min(width, height) * 0.04;
+        const sunRadius = Math.min(width, height) * 0.16;
+
+        // Outer sun halo
+        const haloGrad = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.2, sunX, sunY, sunRadius * 2.4);
+        haloGrad.addColorStop(0, 'rgba(255, 224, 130, 0.55)');
+        haloGrad.addColorStop(0.5, 'rgba(255, 110, 64, 0.2)');
+        haloGrad.addColorStop(1, 'rgba(255, 110, 64, 0)');
+        ctx.fillStyle = haloGrad;
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunRadius * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sun disc with horizontal sunset scanlines
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+        ctx.clip();
+
+        const discGrad = ctx.createLinearGradient(0, sunY - sunRadius, 0, sunY + sunRadius);
+        discGrad.addColorStop(0, '#fff9c4');
+        discGrad.addColorStop(0.5, '#ffb74d');
+        discGrad.addColorStop(1, '#ff5252');
+        ctx.fillStyle = discGrad;
+        ctx.fillRect(sunX - sunRadius, sunY - sunRadius, sunRadius * 2, sunRadius * 2);
+
+        // Classic atmospheric clouds cutting across the lower sun
+        ctx.fillStyle = 'rgba(130, 32, 74, 0.45)';
+        for (let i = 0; i < 4; i++) {
+            const barY = sunY + sunRadius * (0.15 + i * 0.2);
+            const barH = 3 + i * 2.5;
+            ctx.fillRect(sunX - sunRadius, barY, sunRadius * 2, barH);
+        }
+        ctx.restore();
+
+        // Drifting Sunset Clouds
+        for (const c of clouds) {
+            const cGrad = ctx.createLinearGradient(0, c.y, 0, c.y + c.h);
+            cGrad.addColorStop(0, 'rgba(255, 183, 77, 0.35)');
+            cGrad.addColorStop(1, 'rgba(89, 24, 69, 0.25)');
+            ctx.fillStyle = cGrad;
+            ctx.beginPath();
+            ctx.roundRect(c.x, c.y, c.w, c.h, c.h * 0.5);
+            ctx.fill();
+        }
+
+        // Far City Skyline Silhouettes
+        ctx.fillStyle = '#261138';
+        for (const b of bgBuildingsFar) {
+            const topY = horizonY - b.h;
+            ctx.fillRect(b.x, topY, b.w, b.h + 20);
+            if (b.hasSpire) {
+                ctx.fillRect(b.x + b.w * 0.46, topY - 22, 3, 22);
+            }
+            if (b.hasWaterTower) {
+                ctx.fillRect(b.x + b.w * 0.25, topY - 14, 14, 10);
+                ctx.fillRect(b.x + b.w * 0.27, topY - 4, 2, 4);
+                ctx.fillRect(b.x + b.w * 0.35, topY - 4, 2, 4);
+            }
+        }
+
+        // Midground City Skyline Silhouettes with warm lit windows
+        for (const b of bgBuildingsMid) {
+            const topY = horizonY - b.h + 12;
+            ctx.fillStyle = '#190b28';
+            ctx.fillRect(b.x, topY, b.w, b.h + 30);
+
+            // Warm sunset reflection on building edge
+            ctx.fillStyle = 'rgba(255, 138, 101, 0.22)';
+            ctx.fillRect(b.x, topY, 3, b.h);
+
+            // Tiny lit windows
+            ctx.fillStyle = 'rgba(255, 213, 79, 0.4)';
+            for (let wy = topY + 10; wy < horizonY - 8; wy += 14) {
+                for (let wx = b.x + 10; wx < b.x + b.w - 12; wx += 14) {
+                    if (((wx + wy) % 3) === 0) {
+                        ctx.fillRect(wx, wy, 5, 7);
+                    }
+                }
+            }
+        }
+
+        // Deep Twilight Abyss Below Horizon (clearly reveals gaps between rooftops)
+        const abyssGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+        abyssGrad.addColorStop(0, '#120821');
+        abyssGrad.addColorStop(0.5, '#0a0414');
+        abyssGrad.addColorStop(1, '#040108');
+        ctx.fillStyle = abyssGrad;
+        ctx.fillRect(0, horizonY, width, height - horizonY);
+    }
+
+    function drawSideBuildings() {
+        // Sort back-to-front so flanking buildings frame the playfield cleanly
+        const sorted = [...sideBuildings].sort((a, b) => b.z - a.z);
+        for (const sb of sorted) {
+            const z1 = Math.max(30, sb.z);
+            const z2 = sb.z + sb.depth;
+            if (z2 <= 40) continue;
+
+            const innerX = sb.side * sb.offsetX;
+            const outerX = sb.side * (sb.offsetX + sb.width);
+
+            const p1In = project(innerX, sb.height, z1);
+            const p1Out = project(outerX, sb.height, z1);
+            const p2In = project(innerX, sb.height, z2);
+            const p2Out = project(outerX, sb.height, z2);
+
+            const p1BotIn = project(innerX, -500, z1);
+            const p2BotIn = project(innerX, -500, z2);
+            const p1BotOut = project(outerX, -500, z1);
+
+            // Inner wall facing the runner's rooftop
+            ctx.fillStyle = '#160d24';
+            ctx.beginPath();
+            ctx.moveTo(p1In.x, p1In.y);
+            ctx.lineTo(p2In.x, p2In.y);
+            ctx.lineTo(p2BotIn.x, p2BotIn.y);
+            ctx.lineTo(p1BotIn.x, p1BotIn.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Front wall facing camera
+            ctx.fillStyle = '#1f1333';
+            ctx.beginPath();
+            ctx.moveTo(p1In.x, p1In.y);
+            ctx.lineTo(p1Out.x, p1Out.y);
+            ctx.lineTo(p1BotOut.x, p1BotOut.y);
+            ctx.lineTo(p1BotIn.x, p1BotIn.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Roof top
+            ctx.fillStyle = '#2c1c45';
+            ctx.beginPath();
+            ctx.moveTo(p1In.x, p1In.y);
+            ctx.lineTo(p1Out.x, p1Out.y);
+            ctx.lineTo(p2Out.x, p2Out.y);
+            ctx.lineTo(p2In.x, p2In.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Subtle warm edge highlight
+            ctx.strokeStyle = 'rgba(255, 158, 109, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(p2In.x, p2In.y);
+            ctx.lineTo(p1In.x, p1In.y);
+            ctx.lineTo(p1Out.x, p1Out.y);
+            ctx.stroke();
+        }
+    }
+
+    function drawBuildingSegment(seg) {
+        const z1 = Math.max(25, seg.startZ);
+        const z2 = Math.max(30, seg.endZ);
+        if (z2 <= 30) return;
+
+        const p1L = project(-ROOF_HALF_WIDTH, 0, z1);
+        const p1R = project(ROOF_HALF_WIDTH, 0, z1);
+        const p2L = project(-ROOF_HALF_WIDTH, 0, z2);
+        const p2R = project(ROOF_HALF_WIDTH, 0, z2);
+
+        // 1. Vertical Front Wall (Drops down into the dark gap so every gap is unmistakably obvious)
+        const p1BottomL = project(-ROOF_HALF_WIDTH, -500, z1);
+        const p1BottomR = project(ROOF_HALF_WIDTH, -500, z1);
+
+        ctx.fillStyle = seg.palette.wall;
+        ctx.beginPath();
+        ctx.moveTo(p1L.x, p1L.y);
+        ctx.lineTo(p1R.x, p1R.y);
+        ctx.lineTo(p1BottomR.x, p1BottomR.y);
+        ctx.lineTo(p1BottomL.x, p1BottomL.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle vertical architectural ribs on the front drop-off wall
+        const facadeW = p1R.x - p1L.x;
+        if (facadeW > 24) {
+            ctx.fillStyle = 'rgba(255, 209, 102, 0.14)';
+            const cols = 5;
+            const winW = (facadeW / cols) * 0.38;
+            for (let c = 0; c < cols; c++) {
+                const wx = p1L.x + (facadeW / cols) * (c + 0.31);
+                for (let row = 0; row < 4; row++) {
+                    const wy = p1L.y + 16 * p1L.scale + row * 26 * p1L.scale;
+                    if (wy < height) {
+                        ctx.fillRect(wx, wy, winW, 12 * p1L.scale);
+                    }
+                }
+            }
+        }
+
+        // 2. Clean Rooftop Surface Deck
+        const deckGrad = ctx.createLinearGradient(0, p2L.y, 0, p1L.y);
+        deckGrad.addColorStop(0, seg.palette.deckFar);
+        deckGrad.addColorStop(1, seg.palette.deck);
+        ctx.fillStyle = deckGrad;
+
+        ctx.beginPath();
+        ctx.moveTo(p1L.x, p1L.y);
+        ctx.lineTo(p1R.x, p1R.y);
+        ctx.lineTo(p2R.x, p2R.y);
+        ctx.lineTo(p2L.x, p2L.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3. Solid Side Parapet Walls (Left & Right raised architectural curbs)
+        const curbHeight = 14;
+        const p1LTop = project(-ROOF_HALF_WIDTH, curbHeight, z1);
+        const p2LTop = project(-ROOF_HALF_WIDTH, curbHeight, z2);
+        const p1RTop = project(ROOF_HALF_WIDTH, curbHeight, z1);
+        const p2RTop = project(ROOF_HALF_WIDTH, curbHeight, z2);
+
+        ctx.fillStyle = seg.palette.parapet;
+        // Left curb
+        ctx.beginPath();
+        ctx.moveTo(p1L.x, p1L.y);
+        ctx.lineTo(p2L.x, p2L.y);
+        ctx.lineTo(p2LTop.x, p2LTop.y);
+        ctx.lineTo(p1LTop.x, p1LTop.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // Right curb
+        ctx.beginPath();
+        ctx.moveTo(p1R.x, p1R.y);
+        ctx.lineTo(p2R.x, p2R.y);
+        ctx.lineTo(p2RTop.x, p2RTop.y);
+        ctx.lineTo(p1RTop.x, p1RTop.y);
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. High-Contrast Leading & Trailing Edge Copings (Makes the takeoff and landing edges pop)
+        ctx.strokeStyle = seg.palette.trim;
+        ctx.lineWidth = Math.max(2, 4 * p1L.scale);
+        ctx.beginPath();
+        ctx.moveTo(p1L.x, p1L.y);
+        ctx.lineTo(p1R.x, p1R.y);
+        ctx.stroke();
+
+        // Far edge (Jump takeoff warning line!)
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = Math.max(2, 4.5 * p2L.scale);
+        ctx.beginPath();
+        ctx.moveTo(p2L.x, p2L.y);
+        ctx.lineTo(p2R.x, p2R.y);
+        ctx.stroke();
+
+        // 5. Clean 3-Lane Divider Lines on Rooftop
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.lineWidth = Math.max(1, 2 * p1L.scale);
+        ctx.setLineDash([14 * p1L.scale, 14 * p1L.scale]);
+        for (const dividerX of [-LANE_WIDTH * 0.5, LANE_WIDTH * 0.5]) {
+            const d1 = project(dividerX, 0, z1);
+            const d2 = project(dividerX, 0, z2);
+            ctx.beginPath();
+            ctx.moveTo(d1.x, d1.y);
+            ctx.lineTo(d2.x, d2.y);
+            ctx.stroke();
+        }
+        ctx.setLineDash([]);
+    }
+
+    function drawObstacle(obs) {
+        if (obs.z < 25 || obs.z > 3800) return;
+        const wx = obs.lane * LANE_WIDTH;
+
+        if (obs.type === 'chimney') {
+            const base = project(wx, 0, obs.z);
+            const top = project(wx, obs.height, obs.z);
+            const s = base.scale;
+            const w = 58 * s;
+            const h = base.y - top.y;
+
+            // Ground shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.beginPath();
+            ctx.ellipse(base.x, base.y, w * 0.6, 8 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Clean Brick Chimney Body
+            const grad = ctx.createLinearGradient(base.x - w * 0.5, top.y, base.x + w * 0.5, top.y);
+            grad.addColorStop(0, '#a8383b');
+            grad.addColorStop(0.5, '#cf4a4e');
+            grad.addColorStop(1, '#752225');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.roundRect(base.x - w * 0.5, top.y, w, h, 4 * s);
+            ctx.fill();
+
+            // Crisp Outline for readability at long range
+            ctx.strokeStyle = '#ffccd5';
+            ctx.lineWidth = Math.max(1, 1.5 * s);
+            ctx.stroke();
+
+            // Concrete Cap Rim
+            ctx.fillStyle = '#f4e8d1';
+            ctx.beginPath();
+            ctx.roundRect(base.x - w * 0.58, top.y - 6 * s, w * 1.16, 9 * s, 3 * s);
+            ctx.fill();
+
+        } else if (obs.type === 'sign') {
+            // Clean Overhead Rooftop Sign (Slide underneath)
+            const ground = project(wx, 0, obs.z);
+            const bottom = project(wx, obs.bottomY, obs.z);
+            const top = project(wx, obs.topY, obs.z);
+            const s = ground.scale;
+            const w = 84 * s;
+            const boardH = bottom.y - top.y;
+
+            // Sturdy steel support posts on lane edges
+            ctx.strokeStyle = '#788296';
+            ctx.lineWidth = Math.max(2, 4.5 * s);
+            ctx.beginPath();
+            ctx.moveTo(ground.x - w * 0.48, ground.y);
+            ctx.lineTo(top.x - w * 0.48, top.y - 6 * s);
+            ctx.moveTo(ground.x + w * 0.48, ground.y);
+            ctx.lineTo(top.x + w * 0.48, top.y - 6 * s);
+            ctx.stroke();
+
+            // High-Contrast Amber/Dark Signboard
+            ctx.fillStyle = '#1b1429';
+            ctx.beginPath();
+            ctx.roundRect(top.x - w * 0.5, top.y, w, boardH, 6 * s);
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffb703';
+            ctx.lineWidth = Math.max(1.5, 3 * s);
+            ctx.stroke();
+
+            // Clear Downward Chevron Arrows (Universal "Duck / Slide" indicator)
+            ctx.strokeStyle = '#ffb703';
+            ctx.lineWidth = Math.max(1.5, 2.5 * s);
+            const midY = top.y + boardH * 0.5;
+            for (const offset of [-w * 0.22, 0, w * 0.22]) {
+                ctx.beginPath();
+                ctx.moveTo(top.x + offset - 5 * s, midY - 4 * s);
+                ctx.lineTo(top.x + offset, midY + 4 * s);
+                ctx.lineTo(top.x + offset + 5 * s, midY - 4 * s);
+                ctx.stroke();
+            }
+        }
+    }
+
+    function drawBattery(bat) {
+        if (bat.z < 25 || bat.z > 3800) return;
+        const wx = bat.lane * LANE_WIDTH;
+        const wy = bat.y + Math.sin(bat.bobPhase) * 5;
+        const p = project(wx, wy, bat.z);
+        const s = p.scale;
+
+        const w = 18 * s;
+        const h = 28 * s;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+
+        // Soft glowing aura
+        const glow = ctx.createRadialGradient(0, 0, 2 * s, 0, 0, 22 * s);
+        glow.addColorStop(0, 'rgba(0, 245, 212, 0.7)');
+        glow.addColorStop(1, 'rgba(0, 245, 212, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Battery Body
+        ctx.fillStyle = '#0b2e33';
+        ctx.strokeStyle = '#00f5d4';
+        ctx.lineWidth = Math.max(1.5, 2 * s);
+        ctx.beginPath();
+        ctx.roundRect(-w * 0.5, -h * 0.5, w, h, 3 * s);
+        ctx.fill();
+        ctx.stroke();
+
+        // Positive Terminal Cap
+        ctx.fillStyle = '#00f5d4';
+        ctx.fillRect(-w * 0.22, -h * 0.5 - 3 * s, w * 0.44, 3 * s);
+
+        // Energy Core Fill
+        ctx.fillStyle = '#72efdd';
+        ctx.fillRect(-w * 0.3, -h * 0.25, w * 0.6, h * 0.55);
+
+        ctx.restore();
+    }
+
+    function drawPlayerRobot() {
+        const groundP = project(player.visualX, 0, PLAYER_Z);
+        const botP = project(player.visualX, player.y, PLAYER_Z);
+        // Balanced scale: clearly visible at the bottom of tall phones without blocking the lanes ahead
+        const s = botP.scale * 0.88;
+
+        // Ground shadow (only drawn when directly above a solid rooftop deck, never floating over a gap)
+        let onSolidRoof = false;
+        for (const seg of segments) {
+            if (PLAYER_Z >= seg.startZ && PLAYER_Z <= seg.endZ) {
+                onSolidRoof = true;
+                break;
+            }
+        }
+        if (onSolidRoof && !player.fallingInGap && player.y >= -2) {
+            const shadowScale = Math.max(0.35, 1 - player.y / 210);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(groundP.x, groundP.y, 22 * s * shadowScale, 7 * s * shadowScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.save();
+        ctx.translate(botP.x, botP.y);
+        ctx.rotate(player.tilt);
+
+        if (player.isSliding) {
+            // Sliding pose: low profile tucked forward with thruster trail
+            ctx.translate(0, -14 * s);
+
+            // Thruster boost flame
+            ctx.fillStyle = '#00f5d4';
+            ctx.beginPath();
+            ctx.arc(-22 * s, 2 * s, (7 + Math.random() * 4) * s, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Tucked Body
+            ctx.fillStyle = '#f8f9fa';
+            ctx.beginPath();
+            ctx.roundRect(-24 * s, -12 * s, 48 * s, 24 * s, 10 * s);
+            ctx.fill();
+
+            // Orange Delivery Backpack
+            ctx.fillStyle = '#ff6d00';
+            ctx.beginPath();
+            ctx.roundRect(-20 * s, -16 * s, 22 * s, 14 * s, 5 * s);
+            ctx.fill();
+
+            // Glowing Visor
+            ctx.fillStyle = '#140b24';
+            ctx.beginPath();
+            ctx.roundRect(6 * s, -8 * s, 16 * s, 12 * s, 5 * s);
+            ctx.fill();
+
+            ctx.fillStyle = '#00f5d4';
+            ctx.fillRect(10 * s, -4 * s, 10 * s, 4 * s);
+
+            ctx.restore();
+            return;
+        }
+
+        // Running / Jumping Robot Pose
+        const bounce = player.isJumping ? 0 : Math.abs(Math.sin(player.runCycle)) * 4 * s;
+        const leftLegSwing = player.isJumping ? 8 * s : Math.sin(player.runCycle) * 10 * s;
+        const rightLegSwing = player.isJumping ? -6 * s : -Math.sin(player.runCycle) * 10 * s;
+
+        // Left & Right Mechanical Legs
+        ctx.fillStyle = '#90a4ae';
+        ctx.beginPath();
+        ctx.roundRect(-13 * s, -18 * s + leftLegSwing * 0.4, 8 * s, 18 * s, 4 * s);
+        ctx.roundRect(5 * s, -18 * s + rightLegSwing * 0.4, 8 * s, 18 * s, 4 * s);
+        ctx.fill();
+
+        // Feet / Hover Shoes
+        ctx.fillStyle = '#ff5e62';
+        ctx.beginPath();
+        ctx.roundRect(-15 * s, -5 * s + leftLegSwing * 0.4, 11 * s, 6 * s, 3 * s);
+        ctx.roundRect(4 * s, -5 * s + rightLegSwing * 0.4, 11 * s, 6 * s, 3 * s);
+        ctx.fill();
+
+        ctx.translate(0, -bounce);
+
+        // Delivery Cargo Backpack (visible behind torso)
+        ctx.fillStyle = '#ff6d00';
+        ctx.strokeStyle = '#ffb74d';
+        ctx.lineWidth = Math.max(1, 2 * s);
+        ctx.beginPath();
+        ctx.roundRect(-22 * s, -52 * s, 44 * s, 28 * s, 7 * s);
+        ctx.fill();
+        ctx.stroke();
+
+        // Cargo Tape Stripe
+        ctx.fillStyle = '#fff3e0';
+        ctx.fillRect(-4 * s, -52 * s, 8 * s, 28 * s);
+
+        // Main White Chassis Torso
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(-17 * s, -46 * s, 34 * s, 30 * s, 9 * s);
+        ctx.fill();
+
+        // Chest Core Light
+        ctx.fillStyle = '#00f5d4';
+        ctx.beginPath();
+        ctx.arc(0, -30 * s, 4 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Robot Head
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(-18 * s, -72 * s, 36 * s, 24 * s, 10 * s);
+        ctx.fill();
+
+        // Antenna on top of head
+        ctx.strokeStyle = '#cfd8dc';
+        ctx.lineWidth = Math.max(1.5, 2.5 * s);
+        ctx.beginPath();
+        ctx.moveTo(0, -72 * s);
+        ctx.lineTo(0, -82 * s);
+        ctx.stroke();
+
+        ctx.fillStyle = '#00f5d4';
+        ctx.beginPath();
+        ctx.arc(0, -83 * s, 3.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cute Expressive LED Visor Face
+        ctx.fillStyle = '#140b24';
+        ctx.beginPath();
+        ctx.roundRect(-13 * s, -67 * s, 26 * s, 14 * s, 6 * s);
+        ctx.fill();
+
+        // Happy Robot Eyes
+        ctx.fillStyle = '#00f5d4';
+        ctx.beginPath();
+        ctx.arc(-6 * s, -60 * s, 2.6 * s, 0, Math.PI * 2);
+        ctx.arc(6 * s, -60 * s, 2.6 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawParticles() {
+        for (const p of particles) {
+            if (p.z < 15) continue;
+            const proj = project(p.x, p.y, p.z);
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(proj.x, proj.y, Math.max(1.5, p.size * proj.scale), 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1.0;
+    }
+
+    function render() {
+        ctx.save();
+
+        // Apply subtle camera shake on crash
+        if (shakeTime > 0) {
+            const dx = (Math.random() - 0.5) * shakeIntensity;
+            const dy = (Math.random() - 0.5) * shakeIntensity;
+            ctx.translate(dx, dy);
+        }
+
+        // 1. Sunset Sky & Parallax Skylines
+        drawSunsetSky();
+
+        // 2. Flanking City Buildings on Left & Right Sides
+        drawSideBuildings();
+
+        // 3. Rooftop Buildings (Back to Front)
+        // If the robot has fallen into a gap, draw the falling robot BEFORE the closer building's front wall
+        // so the next building's wall naturally occludes the robot instead of the robot floating in front of it!
+        for (let i = segments.length - 1; i >= 0; i--) {
+            const seg = segments[i];
+            if (player.fallingInGap && seg.startZ > PLAYER_Z) {
+                // Next building is ahead of the falling robot; draw it first, then robot falls behind it
+                drawBuildingSegment(seg);
+            } else {
+                drawBuildingSegment(seg);
+            }
+        }
+
+        // 4. Collect all depth-sorted foreground entities (Obstacles, Batteries, Player)
+        const renderQueue = [];
+
+        for (const obs of obstacles) {
+            renderQueue.push({ z: obs.z, type: 'obs', data: obs });
+        }
+        for (const bat of batteries) {
+            renderQueue.push({ z: bat.z, type: 'bat', data: bat });
+        }
+        if (!player.fallingInGap) {
+            renderQueue.push({ z: PLAYER_Z, type: 'player' });
+        }
+
+        // Sort descending by Z so closer objects draw on top of farther objects
+        renderQueue.sort((a, b) => b.z - a.z);
+
+        for (const item of renderQueue) {
+            if (item.type === 'obs') drawObstacle(item.data);
+            else if (item.type === 'bat') drawBattery(item.data);
+            else if (item.type === 'player') drawPlayerRobot();
+        }
+
+        // When falling into a gap, draw the robot behind the upcoming building's front wall
+        if (player.fallingInGap) {
+            // Re-mask with any building wall that is strictly ahead of PLAYER_Z
+            drawPlayerRobot();
+            for (let i = segments.length - 1; i >= 0; i--) {
+                if (segments[i].startZ > PLAYER_Z) {
+                    drawBuildingSegment(segments[i]);
+                }
+            }
+        }
+
+        // 5. Foreground Sparks & Particles
+        drawParticles();
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // 9. MAIN ANIMATION LOOP
+    // ==========================================
+    function gameLoop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        // Clamp dt to prevent huge jumps if tab was inactive
+        const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    // Initialize initial preview scene & start loop
+    resetGame();
+    requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
